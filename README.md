@@ -199,9 +199,9 @@ for now in either identity or promise functor, for synchronous and promise prope
 
 - `generator a` is a function `(size: nat) -> a`.
 - `show` is a function `a -> string`.
-- `shrink` is a function `a -> [a]`, returning *smaller* values.
+- `shrink a` maps a value to an array or a lazy sequence of *smaller* values (see [Shrink functions](#shrink-functions)).
 - `arbitrary a` is a triple of generator, shrink and show functions.
-    - `{ generator: nat -> a, shrink : a -> array a, show: a -> string }`
+    - `{ generator: nat -> a, shrink: shrink a, show: a -> string }`
 
 ### Blessing
 
@@ -495,7 +495,25 @@ if the primitives from *random* module are used.
 
 ### Shrink functions
 
-A shrink function, `shrink a`, is a function `a -> [a]`, returning an array of *smaller* values.
+A shrink function, `shrink a`, returns smaller candidates as an array or a
+[lazy sequence](https://github.com/phadej/lazy-seq). For example, `jsc.bool.shrink`
+returns an array, while `jsc.shrink.array`, `jsc.shrink.nearray` and `jsc.shrink.pair`
+produce lazy sequences.
+
+Both support `.map()`, but a lazy sequence cannot be spread with `...`.
+If a custom shrink needs an array, use `.toArray()` only on the lazy result:
+
+```js
+function candidates(shrink, value) {
+  var result = shrink(value);
+  return Array.isArray(result) ? result : result.toArray();
+}
+
+candidates(jsc.bool.shrink, true);                  // [false]
+candidates(jsc.shrink.array(jsc.nat.shrink), [1]); // [[], [0]]
+```
+
+This evaluates the entire sequence, so keep the result lazy when you only need to map it.
 
 Shrink combinators are auto-curried:
 
@@ -504,7 +522,7 @@ var xs = jsc.shrink.array(jsc.nat.shrink, [1]); // ≡
 var ys = jsc.shrink.array(jsc.nat.shrink)([1]);
 ```
 
-- `shrink.bless(f: a -> [a]): shrink a`
+- `shrink.bless(f: a -> (array a | lazyseq a)): shrink a`
 
     Bless function with `.smap` property.
 
